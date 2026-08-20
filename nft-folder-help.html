@@ -97,7 +97,7 @@
 
       .social-links {
         display: grid;
-        grid-template-columns: repeat(5, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 1rem;
         margin-top: 1rem;
       }
@@ -131,6 +131,27 @@
         -webkit-user-select: none;
         -moz-user-select: none;
         -ms-user-select: none;
+      }
+
+      @media (min-width: 769px) {
+        .app-card {
+          min-height: 20rem;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+          box-sizing: border-box;
+        }
+
+        .app-icon {
+          width: 144px;
+          height: 144px;
+        }
+
+        .social-link {
+          height: 9rem;
+          box-sizing: border-box;
+        }
       }
 
       header,
@@ -352,25 +373,6 @@
           </svg>
           <span class="social-subtitle">lil-org</span>
         </a>
-        <a
-          href="https://github.com/lil-org/lil-dot-org/blob/main/docs.md"
-          class="social-link"
-          aria-label="Docs"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 25 31"
-            fill="none"
-          >
-            <path
-              d="M5.37073 30.7933H19.9299C23.0143 30.7933 24.6563 29.1394 24.6563 26.0313V13.8068C24.6563 11.6838 24.3694 10.6695 23.0222 9.2985L16.3632 2.53248C15.0636 1.20905 13.9779 0.898438 12.0214 0.898438H5.37073C2.28636 0.898438 0.65625 2.5523 0.65625 5.66045V26.0313C0.65625 29.1513 2.28636 30.7933 5.37073 30.7933ZM5.70899 27.4731C4.53996 27.4731 3.97643 26.8636 3.97643 25.7524V5.93929C3.97643 4.82811 4.53996 4.21858 5.72088 4.21858H11.1752V11.1789C11.1752 13.4135 12.2601 14.4984 14.4947 14.4984H21.3242V25.7524C21.3242 26.8636 20.7606 27.4731 19.5916 27.4731H5.70899ZM14.7856 11.6734C14.2419 11.6734 13.9883 11.4198 13.9883 10.8762V4.57291L20.9699 11.6734H14.7856Z"
-              fill="currentColor"
-            />
-          </svg>
-          <span class="social-subtitle">docs</span>
-        </a>
         <a href="mailto:yo@lil.org" class="social-link" aria-label="Email">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -386,31 +388,7 @@
             <rect x="2" y="4" width="20" height="16" rx="2" ry="2"></rect>
             <path d="M22 7l-10 7L2 7"></path>
           </svg>
-          <span class="social-subtitle">email</span>
-        </a>
-        <a
-          href="https://farcaster.xyz/org"
-          class="social-link"
-          aria-label="Farcaster"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="1em"
-            height="1em"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <path
-              d="M4.5 0.46875H18.75V20.7188H16.6875V11.4453C16.4531 8.88281 14.2969 6.875 11.625 6.875C8.95312 6.875 6.79688 8.88281 6.5625 11.4453V20.7188H4.5V0.46875Z"
-            />
-            <path
-              d="M0.75 3.34375L1.59375 6.21875H2.3125V17.8594C1.96875 17.8594 1.66406 18.1562 1.66406 18.5156V19.3125H1.53125C1.17188 19.3125 0.882812 19.6094 0.882812 19.9688V20.7188H8.20312V19.9688C8.20312 19.6094 7.91406 19.3125 7.55469 19.3125H7.42188V18.5156C7.42188 18.1562 7.11719 17.8594 6.77344 17.8594H5.97656V3.34375H0.75Z"
-            />
-            <path
-              d="M16.8281 17.8594C16.4844 17.8594 16.1797 18.1562 16.1797 18.5156V19.3125H16.0469C15.7031 19.3125 15.3984 19.6094 15.3984 19.9688V20.7188H22.7188V19.9688C22.7188 19.6094 22.4141 19.3125 22.0703 19.3125H21.9375V18.5156C21.9375 18.1562 21.6328 17.8594 21.2891 17.8594V6.21875H22L22.8438 3.34375H17.625V17.8594H16.8281Z"
-            />
-          </svg>
-          <span class="social-subtitle">org</span>
+          <span class="social-subtitle">yo@lil.org</span>
         </a>
         <a
           href="https://x.com/lildotorg"
