@@ -4,7 +4,7 @@ download [big wallet](https://apps.apple.com/app/id6478607925) and [nft player](
 
 follow on [github](https://github.com/lil-org) and [x](https://x.com/lildotorg)
 
-contact [yo@lil.org](mailto:yo@lil.org)
+contact [support@lil.org](mailto:support@lil.org)
 
 ----
 
