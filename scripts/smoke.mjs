@@ -46,6 +46,7 @@ async function expectHtml(path, status, marker) {
     body.includes(marker),
     `${path} contains ${JSON.stringify(marker)}`,
   );
+  return body;
 }
 
 async function expectRedirect(pathOrUrl, expectedLocation) {
@@ -63,7 +64,172 @@ async function expectRedirect(pathOrUrl, expectedLocation) {
   );
 }
 
-await expectHtml("/", 200, "<title>lil org</title>");
+const homepage = await expectHtml("/", 200, "<title>lil org</title>");
+const homepageHead = homepage.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+const canonicalUrl = "https://lil.org/";
+const description =
+  "Open-source apps by lil org: Big Wallet, a crypto wallet for Safari, and NFT Player, an NFT art viewer for exploring full collections.";
+const previewImageUrl = "https://cdn.lil.org/common/misc/avatar.jpeg";
+const previewImageAlt =
+  "Illustration of a character in a green alien costume sitting in a field.";
+
+function attribute(tag, name) {
+  return tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`, "i"))?.[1];
+}
+
+const metadata = new Map(
+  Array.from(homepageHead.matchAll(/<meta\b[^>]*>/gi), ([tag]) => [
+    attribute(tag, "name") ?? attribute(tag, "property"),
+    attribute(tag, "content"),
+  ]),
+);
+for (const [name, expected] of [
+  ["description", description],
+  ["og:type", "website"],
+  ["og:url", canonicalUrl],
+  ["og:title", "lil org"],
+  ["og:site_name", "lil org"],
+  ["og:description", description],
+  ["og:image", previewImageUrl],
+  ["og:image:type", "image/jpeg"],
+  ["og:image:width", "1793"],
+  ["og:image:height", "2698"],
+  ["og:image:alt", previewImageAlt],
+  ["twitter:card", "summary"],
+  ["twitter:title", "lil org"],
+  ["twitter:description", description],
+  ["twitter:image", previewImageUrl],
+  ["twitter:image:alt", previewImageAlt],
+]) {
+  record(metadata.get(name) === expected, `homepage has expected ${name} metadata`);
+}
+const canonicalLinks = Array.from(homepageHead.matchAll(/<link\b[^>]*>/gi), ([tag]) => tag)
+  .filter((tag) => attribute(tag, "rel") === "canonical");
+record(
+  canonicalLinks.length === 1 && attribute(canonicalLinks[0], "href") === canonicalUrl,
+  "homepage has one canonical link to https://lil.org/",
+);
+
+const jsonLdBlocks = Array.from(
+  homepageHead.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi),
+  (match) => match[1],
+);
+record(jsonLdBlocks.length === 1, "homepage has one static JSON-LD block");
+let structuredData;
+try {
+  structuredData = JSON.parse(jsonLdBlocks[0]);
+  record(true, "homepage JSON-LD parses");
+} catch (error) {
+  record(false, "homepage JSON-LD parses", error.message);
+}
+const graph = Array.isArray(structuredData?.["@graph"]) ? structuredData["@graph"] : [];
+const entities = new Map(graph.map((entity) => [entity?.["@id"], entity]));
+const entityId = (fragment) => `${canonicalUrl}#${fragment}`;
+record(
+  structuredData?.["@context"] === "https://schema.org" && graph.length === 5 && entities.size === 5,
+  "homepage JSON-LD has a Schema.org graph with five distinct entities",
+);
+for (const [fragment, type] of [
+  ["organization", "Organization"],
+  ["website", "WebSite"],
+  ["webpage", "WebPage"],
+  ["big-wallet", "SoftwareApplication"],
+  ["nft-player", "SoftwareApplication"],
+]) {
+  const entity = entities.get(entityId(fragment));
+  record(entity?.["@type"] === type, `JSON-LD #${fragment} has type ${type}`);
+  if (fragment !== "organization") {
+    record(
+      entity?.publisher?.["@id"] === entityId("organization"),
+      `JSON-LD #${fragment} identifies lil org as publisher`,
+    );
+  }
+}
+function referencesResolve(value) {
+  if (!value || typeof value !== "object") return true;
+  return (!value["@id"] || entities.has(value["@id"])) &&
+    Object.values(value).every(referencesResolve);
+}
+record(referencesResolve(graph), "all JSON-LD entity references resolve");
+const organization = entities.get(entityId("organization"));
+record(
+  organization?.name === "lil org" && organization?.url === canonicalUrl &&
+    organization?.email === "support@lil.org" &&
+    organization?.sameAs?.includes("https://github.com/lil-org") &&
+    organization?.sameAs?.includes("https://x.com/lildotorg"),
+  "JSON-LD organization includes existing identity and support details",
+);
+const webpage = entities.get(entityId("webpage"));
+const mainEntities = Array.isArray(webpage?.mainEntity)
+  ? webpage.mainEntity.map((entity) => entity?.["@id"])
+  : [];
+record(
+  webpage?.url === canonicalUrl && webpage?.isPartOf?.["@id"] === entityId("website") &&
+    mainEntities.length === 2 && mainEntities.includes(entityId("big-wallet")) &&
+    mainEntities.includes(entityId("nft-player")),
+  "JSON-LD homepage connects the website and both apps",
+);
+for (const [fragment, name, tagline, appId] of [
+  ["big-wallet", "big wallet", "crypto wallet for safari", "6478607925"],
+  ["nft-player", "nft player", "view full collections", "6472607192"],
+]) {
+  const app = entities.get(entityId(fragment));
+  record(
+    app?.name === name && app?.description === tagline &&
+      homepage.includes(`<h2 class="app-name">${name}</h2>`) &&
+      homepage.includes(`<p class="app-description">${tagline}</p>`),
+    `JSON-LD #${fragment} matches its visible name and tagline`,
+  );
+  record(
+    app?.url === `https://apps.apple.com/app/id${appId}` &&
+      [app?.sameAs].flat().includes(`https://github.com/lil-org/${fragment}`),
+    `JSON-LD #${fragment} links to its App Store listing and repository`,
+  );
+}
+
+async function expectCrawlerAsset(path, contentTypes) {
+  let body = "";
+  for (const method of ["GET", "HEAD"]) {
+    const response = await fetchManual(path, { method });
+    const contentType = response.headers.get("content-type")?.split(";")[0].trim();
+    const responseBody = await response.text();
+    record(response.status === 200, `${method} ${path} returns 200`, `received ${response.status}`);
+    record(
+      contentTypes.includes(contentType),
+      `${method} ${path} has the expected content type`,
+      `received ${contentType}`,
+    );
+    if (method === "HEAD") {
+      record(responseBody === "", `HEAD ${path} has no body`);
+    } else {
+      body = responseBody;
+    }
+  }
+  return body;
+}
+
+const robots = (await expectCrawlerAsset("/robots.txt", ["text/plain"]))
+  .split(/\r?\n/).map((line) => line.replace(/#.*$/, "").trim()).join("\n");
+record(
+  /^User-agent:\s*\*$/im.test(robots) && /^Allow:\s*\/$/im.test(robots),
+  "robots.txt explicitly allows all crawlers",
+);
+record(
+  !/^Disallow:[ \t]*\S+/im.test(robots) && !/^Content-Signal:.*=\s*no\b/im.test(robots),
+  "robots.txt has no restrictive disallow or content-signal directives",
+);
+record(
+  /^Sitemap:\s*https:\/\/lil\.org\/sitemap\.xml$/im.test(robots),
+  "robots.txt advertises the canonical sitemap",
+);
+const sitemap = await expectCrawlerAsset("/sitemap.xml", ["application/xml", "text/xml"]);
+const sitemapLocations = Array.from(sitemap.matchAll(/<loc>\s*([^<]*?)\s*<\/loc>/g), (match) => match[1]);
+record(
+  /<urlset\b[^>]*xmlns=["']http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9["']/.test(sitemap) &&
+    sitemapLocations.length === 1 && sitemapLocations[0] === canonicalUrl,
+  "sitemap.xml lists only the canonical homepage",
+);
+
 await expectHtml("/index.html", 200, "<title>lil org</title>");
 await expectHtml("/extension.html", 200, "big wallet");
 await expectHtml("/extension", 200, "big wallet");
