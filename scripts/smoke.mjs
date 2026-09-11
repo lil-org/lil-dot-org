@@ -77,6 +77,16 @@ function attribute(tag, name) {
   return tag.match(new RegExp(`\\b${name}=["']([^"']*)["']`, "i"))?.[1];
 }
 
+function expectCanonical(html, path, expectedUrl) {
+  const head = html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i)?.[1] ?? "";
+  const links = Array.from(head.matchAll(/<link\b[^>]*>/gi), ([tag]) => tag)
+    .filter((tag) => attribute(tag, "rel") === "canonical");
+  record(
+    links.length === 1 && attribute(links[0], "href") === expectedUrl,
+    `${path} has one canonical link to ${expectedUrl}`,
+  );
+}
+
 const metadata = new Map(
   Array.from(homepageHead.matchAll(/<meta\b[^>]*>/gi), ([tag]) => [
     attribute(tag, "name") ?? attribute(tag, "property"),
@@ -103,11 +113,12 @@ for (const [name, expected] of [
 ]) {
   record(metadata.get(name) === expected, `homepage has expected ${name} metadata`);
 }
-const canonicalLinks = Array.from(homepageHead.matchAll(/<link\b[^>]*>/gi), ([tag]) => tag)
-  .filter((tag) => attribute(tag, "rel") === "canonical");
+expectCanonical(homepage, "homepage", canonicalUrl);
+const brandHeadings = Array.from(homepage.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi))
+  .filter((match) => attribute(match[1], "class")?.split(/\s+/).includes("brand-logo__name"));
 record(
-  canonicalLinks.length === 1 && attribute(canonicalLinks[0], "href") === canonicalUrl,
-  "homepage has one canonical link to https://lil.org/",
+  brandHeadings.length === 1 && brandHeadings[0][2].trim() === "lil org",
+  "homepage brand is an h1 with the existing name and class",
 );
 
 const jsonLdBlocks = Array.from(
@@ -187,11 +198,12 @@ for (const [fragment, name, tagline, appId] of [
   );
 }
 
-async function expectCrawlerAsset(path, contentTypes) {
+async function expectCrawlerAsset(path, contentTypes, { utf8 = false } = {}) {
   let body = "";
   for (const method of ["GET", "HEAD"]) {
     const response = await fetchManual(path, { method });
-    const contentType = response.headers.get("content-type")?.split(";")[0].trim();
+    const contentTypeHeader = response.headers.get("content-type") ?? "";
+    const contentType = contentTypeHeader.split(";")[0].trim();
     const responseBody = await response.text();
     record(response.status === 200, `${method} ${path} returns 200`, `received ${response.status}`);
     record(
@@ -199,6 +211,13 @@ async function expectCrawlerAsset(path, contentTypes) {
       `${method} ${path} has the expected content type`,
       `received ${contentType}`,
     );
+    if (utf8) {
+      record(
+        /\bcharset\s*=\s*utf-8\b/i.test(contentTypeHeader),
+        `${method} ${path} declares UTF-8`,
+        `received ${contentTypeHeader}`,
+      );
+    }
     if (method === "HEAD") {
       record(responseBody === "", `HEAD ${path} has no body`);
     } else {
@@ -230,16 +249,89 @@ record(
   "sitemap.xml lists only the canonical homepage",
 );
 
+const security = await expectCrawlerAsset("/.well-known/security.txt", ["text/plain"], { utf8: true });
+const securityFields = Array.from(security.matchAll(/^([A-Za-z]+):[ \t]*(.*?)\r?$/gm));
+for (const [name, expected] of [
+  ["Contact", "mailto:support@lil.org"],
+  ["Expires", "2027-09-11T00:00:00Z"],
+  ["Canonical", "https://lil.org/.well-known/security.txt"],
+]) {
+  const values = securityFields.filter((match) => match[1] === name).map((match) => match[2]);
+  record(
+    values.length === 1 && values[0] === expected,
+    `security.txt has one expected ${name} field`,
+  );
+}
+const securityExpiry = securityFields.find((match) => match[1] === "Expires")?.[2];
+record(
+  Number.isFinite(Date.parse(securityExpiry)) && Date.parse(securityExpiry) > Date.now(),
+  "security.txt has a valid future expiry",
+);
+record(security.endsWith("\n"), "security.txt ends with a newline");
+
 await expectHtml("/index.html", 200, "<title>lil org</title>");
-await expectHtml("/extension.html", 200, "big wallet");
-await expectHtml("/extension", 200, "big wallet");
-await expectHtml("/extension/example", 200, "big wallet");
-await expectHtml("/nft-folder-help", 200, "nft player / support");
-await expectHtml("/nft-folder-help/example", 200, "nft player / support");
-await expectHtml("/pp", 200, "we do not collect any data");
+const helperPages = new Map();
+for (const [path, marker, suffixes] of [
+  ["/extension", "big wallet", ["", ".html", "/", "/example", "?probe=1", ".html?probe=1", "/example?probe=1"]],
+  ["/nft-folder-help", "nft player / support", ["", ".html", "/", "/example", "?probe=1", ".html?probe=1", "/example?probe=1"]],
+  ["/pp", "we do not collect any data", ["", ".html", "?probe=1", ".html?probe=1"]],
+]) {
+  for (const suffix of suffixes) {
+    const body = await expectHtml(`${path}${suffix}`, 200, marker);
+    expectCanonical(body, `${path}${suffix}`, `https://lil.org${path}`);
+    if (suffix === "") helperPages.set(path, body);
+  }
+}
+const privacyHtml = helperPages.get("/pp");
+record(
+  attribute(privacyHtml.match(/<html\b[^>]*>/i)?.[0] ?? "", "lang") === "en",
+  "/pp declares the English language",
+);
+const privacyCharset = privacyHtml.match(/<meta\b[^>]*charset=["']UTF-8["'][^>]*>/i);
+record(
+  privacyCharset !== null &&
+    Buffer.byteLength(privacyHtml.slice(0, privacyCharset.index + privacyCharset[0].length)) <= 1024,
+  "/pp declares UTF-8 within the first 1024 bytes",
+);
+for (const [path, body] of [["/", homepage], ...helperPages].filter(([path]) => path !== "/pp")) {
+  const socialLinks = Array.from(body.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi))
+    .filter((match) => attribute(match[1], "class")?.split(/\s+/).includes("social-link"));
+  for (const [href, label, visibleText] of [
+    ["https://github.com/lil-org", "lil-org on GitHub", "lil-org"],
+    ["mailto:support@lil.org", "support by email", "support"],
+    ["https://x.com/lildotorg", "lildotorg on X", "lildotorg"],
+  ]) {
+    const links = socialLinks.filter((match) => attribute(match[1], "href") === href);
+    record(
+      links.length === 1 && attribute(links[0][1], "aria-label") === label &&
+        links[0][2].replace(/<[^>]*>/g, "").trim() === visibleText,
+      `${path} has the expected ${JSON.stringify(label)} link and unchanged visible label`,
+    );
+  }
+}
 await expectHtml("/pp/", 404, "<title>lil org</title>");
-await expectHtml("/README.md", 200, "# lil-dot-org");
-await expectHtml("/docs.md", 200, "# lil org");
+const previewNoindex = !production && baseUrl.hostname.endsWith(".workers.dev");
+for (const [path, marker, noindex] of [
+  ["/README.md", "# lil-dot-org", true],
+  ["/docs.md", "# lil org", previewNoindex],
+  ["/", "<title>lil org</title>", previewNoindex],
+]) {
+  for (const method of ["GET", "HEAD"]) {
+    const response = await fetchManual(path, { method });
+    const body = await response.text();
+    const robotsTag = response.headers.get("x-robots-tag") ?? "";
+    record(response.status === 200, `${method} ${path} returns 200`, `received ${response.status}`);
+    record(
+      /\bnoindex\b/i.test(robotsTag) === noindex,
+      `${method} ${path} ${noindex ? "has" : "has no"} noindex header`,
+      `received ${JSON.stringify(robotsTag)}`,
+    );
+    record(
+      method === "HEAD" ? body === "" : body.includes(marker),
+      method === "HEAD" ? `HEAD ${path} has no body` : `${path} contains ${JSON.stringify(marker)}`,
+    );
+  }
+}
 for (const path of [
   "/package.json",
   "/wrangler.jsonc",

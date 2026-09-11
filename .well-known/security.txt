@@ -1,0 +1,3 @@
+Contact: mailto:support@lil.org
+Expires: 2027-09-11T00:00:00Z
+Canonical: https://lil.org/.well-known/security.txt
