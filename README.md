@@ -5,40 +5,51 @@ Static Assets.
 
 ## Development
 
-Install the pinned Wrangler version and start the local Worker:
+Use Node.js 24.22.0 or newer in the 24.x series, or another version supported
+by `package.json`. Install the pinned Cloudflare CLI (`cf`) and start the Worker.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-In another terminal, run the route smoke tests:
+Run the route smoke tests in another terminal.
 
 ```sh
 npm run smoke -- http://127.0.0.1:8787
 ```
 
-`npm run check` validates the Worker bundle and static-asset manifest without
-deploying. `npm run types` regenerates the Cloudflare binding declarations after
-configuration changes.
+`cloudflare.config.ts` defines the Worker, domain, and bindings. The CLI uses
+Wrangler to bundle the Worker and reads the asset directory from
+`wrangler.config.ts`. The repository root is public, so add new tooling files
+to `.assetsignore`.
+
+`npm run check` builds and validates the deployment without uploading anything.
+`npm run dev` and `npm run build` generate types in `.cloudflare/types/`. Run
+`npm run types` to refresh them separately.
 
 ## Deployment
 
-Wrangler reads authentication from `CLOUDFLARE_API_TOKEN`. Never print, commit,
-or add the token to a Wrangler configuration file.
+Sign in with `npx cf auth login` or set `CLOUDFLARE_API_TOKEN` in the environment.
+Keep the token out of the repository and configuration files.
+
+Build once and use the same output for validation, preview, and production.
 
 ```sh
-npm run check
-npm run preview
+npm run build
+npm run check -- --prebuilt
+npm run preview -- --prebuilt
 npm run smoke -- https://migration-lil-dot-org.lil-org.workers.dev
-npm run deploy
+npm run deploy -- --prebuilt
 npm run smoke -- https://lil.org --production
 ```
 
 The `migration` preview alias uploads a version without moving production
-traffic. Production deploys attach the `lil.org` custom domain. Cloudflare
-Workers Builds also deploys `main` with `npx wrangler deploy`; non-production
-branch builds are intentionally disabled.
+traffic. Production deploys attach the `lil.org` custom domain. Rebuild after
+any changes before reusing `--prebuilt`.
+
+Cloudflare Workers Builds runs `npm run deploy` (`cf deploy`) on pushes to
+`main`. Non-production branch builds are disabled.
 
 ## Routing
 
@@ -59,9 +70,11 @@ canonicalization before requests reach the Worker.
 
 Before removing the previous origin, detach the Worker custom domain and restore
 the captured proxied apex DNS records to send traffic back to Amplify. After
-Amplify has been deleted, use Cloudflare deployment history:
+Amplify has been deleted, find the last known good deployment and replace
+`<VERSION_ID>` below with its Worker version ID to restore all traffic to it.
 
 ```sh
-npx wrangler versions list
-npx wrangler rollback
+npx cf workers deployments list
+npx cf workers deployments create --strategy percentage \
+  --versions '[{"version_id":"<VERSION_ID>","percentage":100}]'
 ```

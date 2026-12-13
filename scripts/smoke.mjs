@@ -334,9 +334,15 @@ for (const [path, marker, noindex] of [
 }
 for (const path of [
   "/package.json",
+  "/cloudflare.config.ts",
+  "/wrangler.config.ts",
+  "/tsconfig.json",
+  "/.cloudflare/types/index.d.ts",
+  "/.cloudflare/output/v1/config.json",
   "/wrangler.jsonc",
   "/src/worker.js",
   "/scripts/smoke.mjs",
+  "/node_modules/cf/package.json",
   "/node_modules/wrangler/package.json",
   "/.DS_Store",
 ]) {

@@ -1,5 +1,8 @@
 /.git/
+/.cloudflare/
 /.wrangler/
+/.env*
+/.dev.vars*
 /.DS_Store
 /.gitignore
 /.assetsignore
@@ -8,6 +11,9 @@
 /node_modules/
 /package.json
 /package-lock.json
+/cloudflare.config.ts
+/wrangler.config.ts
+/tsconfig.json
 /wrangler.jsonc
 /worker-configuration.d.ts
 /worker-startup.cpuprofile
