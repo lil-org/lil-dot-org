@@ -1,8 +1,8 @@
 /.git/
-/.cloudflare/
+.cloudflare/
 /.wrangler/
-/.env*
-/.dev.vars*
+.env*
+.dev.vars*
 /.DS_Store
 /.gitignore
 /.assetsignore

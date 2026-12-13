@@ -36,12 +36,12 @@ Keep the token out of the repository and configuration files.
 Build once and use the same output for validation, preview, and production.
 
 ```sh
-npm run build
-npm run check -- --prebuilt
-npm run preview -- --prebuilt
-npm run smoke -- https://migration-lil-dot-org.lil-org.workers.dev
-npm run deploy -- --prebuilt
-npm run smoke -- https://lil.org --production
+npm run build &&
+  npm run check -- --prebuilt &&
+  npm run preview -- --prebuilt &&
+  npm run smoke -- https://migration-lil-dot-org.lil-org.workers.dev &&
+  npm run deploy -- --prebuilt &&
+  npm run smoke -- https://lil.org --production
 ```
 
 The `migration` preview alias uploads a version without moving production
