@@ -23,15 +23,25 @@ npm run smoke -- http://127.0.0.1:8787
 
 ## Editing the site
 
-- Edit app names, descriptions, destinations and contact links in
-  `src/catalog.js`. The pages and redirects share these values.
+- Edit site details, apps and contact links in `src/catalog.js`. To add an app,
+  add one entry to `apps` and its SVG at `src/icons/<slug>.svg`. Each slug
+  must be unique. The site reserves `organization`, `website` and `webpage`
+  for structured data.
+- Use the proper spelling in `title`, a short card tagline in `description`
+  and a phrase like "a crypto wallet for Safari" in `summary`. Give each app
+  a unique `url` in the format `https://apps.apple.com/app/id<digits>`.
+  The build requires a nonblank summary and derives the lowercase label and
+  GitHub repository URL from the title and slug.
+- The catalog feeds the app cards, search and social metadata, structured
+  data, redirects, `/docs.md` and `/site.webmanifest`. Edit `src/metadata.js`
+  to change the Markdown layout, description formatting or manifest settings.
 - Edit route patterns in `src/redirects.js`. The build writes the rules to
   `dist/_redirects`.
 - Edit the three branded pages in `src/pages.js`. The build inlines
   `src/site.css`, the SVGs in `src/icons/` and the homepage viewport script.
 - Place static files in `public/`, including the standalone privacy page
-  and `_headers`. The build also publishes the root `README.md`,
-  `docs.md` and `LICENSE.txt` at their existing URLs.
+  and `_headers`. The build also publishes the root `README.md` and
+  `LICENSE.txt` at their existing URLs.
 
 `cloudflare.config.ts` defines the Worker, domain and bindings.
 `wrangler.config.ts` runs `scripts/build.mjs` during development and builds.

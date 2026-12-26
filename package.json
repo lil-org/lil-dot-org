@@ -17,6 +17,7 @@
     "@types/node": "26.1.1",
     "cf": "1.1.0",
     "linkedom": "0.18.15",
+    "marked": "18.4.4",
     "wrangler": "4.173.1"
   },
   "engines": {

@@ -8,6 +8,6 @@ export default defineWranglerConfig({
   assetsDirectory: "dist",
   build: {
     command: "node scripts/build.mjs",
-    watchDir: ["src", "public", "scripts/build.mjs", "README.md", "docs.md", "LICENSE.txt"],
+    watchDir: ["src", "public", "scripts/build.mjs", "README.md", "LICENSE.txt"],
   },
 });

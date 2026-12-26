@@ -1,30 +1,33 @@
 import { readFileSync } from "node:fs";
-import { apps, email, github, nftPlayer, x } from "./catalog.js";
+import { apps, artwork, email, github, language, nftPlayer, site, x } from "./catalog.js";
+import { description as siteDescription, escapeHtml, icons, siteSlugs } from "./metadata.js";
 
-const home = "https://lil.org/";
-const title = "lil org";
-const description =
-  "Open-source apps by lil org: Big Wallet, a crypto wallet for Safari, and NFT Player, an NFT art viewer for exploring full collections.";
-const image = "https://cdn.lil.org/common/misc/avatar.jpeg";
-const imageAlt = "Illustration of a character in a green alien costume sitting in a field.";
-
+const title = escapeHtml(site.name);
+const home = site.url;
 const read = (file) => readFileSync(new URL(file, import.meta.url), "utf8");
 const css = read("site.css");
 const logo = Buffer.from(read("../public/clean logo.svg")).toString("base64");
 const icon = (name) => read(`icons/${name}.svg`);
+const iconLinks = icons.map(({ rel, sizes, src }) => {
+  const type = rel === "icon" ? ' type="image/png"' : "";
+  return `<link rel="${rel}"${type} sizes="${sizes}" href="${src}" />`;
+}).join("\n    ");
 
 function homepageMetadata() {
+  const description = escapeHtml(siteDescription);
+  const image = escapeHtml(artwork.preview);
+  const imageAlt = escapeHtml(artwork.alt);
   const ref = (slug) => ({ "@id": `${home}#${slug}` });
-  const publisher = ref("organization");
-  const site = { name: title, url: home };
+  const publisher = ref(siteSlugs.publisher);
+  const website = ref(siteSlugs.site);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "Organization", ...publisher, ...site, email, sameAs: [github, x] },
-      { "@type": "WebSite", ...ref("website"), ...site, publisher },
+      { "@type": "WebSite", ...website, ...site, publisher },
       {
-        "@type": "WebPage", ...ref("webpage"), ...site, publisher,
-        isPartOf: ref("website"),
+        "@type": "WebPage", ...ref(siteSlugs.page), ...site, publisher,
+        isPartOf: website,
         mainEntity: apps.map((app) => ref(app.slug)),
       },
       ...apps.map(({ slug, name, description, url, repository }) => ({
@@ -42,23 +45,23 @@ function homepageMetadata() {
     <meta property="og:description" content="${description}" />
     <meta property="og:image" content="${image}" />
     <meta property="og:image:type" content="image/jpeg" />
-    <meta property="og:image:width" content="1793" />
-    <meta property="og:image:height" content="2698" />
+    <meta property="og:image:width" content="${artwork.width}" />
+    <meta property="og:image:height" content="${artwork.height}" />
     <meta property="og:image:alt" content="${imageAlt}" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="${title}" />
     <meta name="twitter:description" content="${description}" />
     <meta name="twitter:image" content="${image}" />
     <meta name="twitter:image:alt" content="${imageAlt}" />
-    <script type="application/ld+json">${JSON.stringify(data, null, 2)}</script>
+    <script type="application/ld+json">${JSON.stringify(data, null, 2).replaceAll("<", "\\u003c")}</script>
     <script>${read("viewport.js")}</script>`;
 }
 
 function appCard({ slug, name, description, url }) {
-  return `<a href="${url}" target="_blank" class="app-card">
+  return `<a href="${escapeHtml(url)}" target="_blank" class="app-card">
           ${icon(slug)}
-          <h2 class="app-name">${name}</h2>
-          <p class="app-description">${description}</p>
+          <h2 class="app-name">${escapeHtml(name)}</h2>
+          <p class="app-description">${escapeHtml(description)}</p>
         </a>`;
 }
 
@@ -69,7 +72,7 @@ const grid = `<main class="app-grid">
 function socialLinks(newTab) {
   const target = newTab ? ' target="_blank"' : "";
   function link(href, label, id, caption) {
-    return `<a href="${href}"${target} class="social-link" aria-label="${label}">
+    return `<a href="${escapeHtml(href)}"${target} class="social-link" aria-label="${label}">
           ${icon(id)}
           <span class="social-subtitle">${caption}</span>
         </a>`;
@@ -84,16 +87,14 @@ function socialLinks(newTab) {
 function page(path, content, extraHead = "") {
   const heading = path === "" ? "h1" : "span";
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${language}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>${title}</title>
     <link rel="canonical" href="${home}${path}" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    ${iconLinks}
     <link rel="manifest" href="/site.webmanifest" />
     ${extraHead}
     <style>${css}</style>
@@ -134,5 +135,5 @@ export const pages = {
       ${grid}`,
     '<meta name="theme-color" content="#ffffff" />',
   ),
-  "nft-folder-help.html": page("nft-folder-help", `<header>${nftPlayer.name} / support</header>`),
+  "nft-folder-help.html": page("nft-folder-help", `<header>${escapeHtml(nftPlayer.name)} / support</header>`),
 };

@@ -2,18 +2,14 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DOMParser, parseHTML } from "linkedom";
-import { bigWallet, iosExtensionsGuide, x } from "../src/catalog.js";
+import { marked } from "marked";
+import { apps, bigWallet, iosExtensionsGuide, x } from "../src/catalog.js";
 import { assertRobotsTxt } from "./robots.mjs";
 
 const home = "https://lil.org/";
 const dist = new URL("../dist/", import.meta.url);
 const read = (file) => readFileSync(new URL(file, dist), "utf8");
 const text = (element) => element.textContent.trim().replace(/\s+/g, " ");
-const appStore = (id) => `https://apps.apple.com/app/id${id}`;
-const apps = [
-  ["big-wallet", "big wallet", "crypto wallet for safari", "6478607925"],
-  ["nft-player", "nft player", "view full collections", "6472607192"],
-];
 const github = "https://github.com/lil-org";
 const twitter = "https://x.com/lildotorg";
 const email = "support@lil.org";
@@ -98,20 +94,66 @@ for (const page of ["index", "extension", "nft-folder-help"]) {
   });
 }
 
+test("Big Wallet and NFT Player retain their listings and copy", () => {
+  for (const [slug, name, description, id] of [
+    ["big-wallet", "big wallet", "crypto wallet for safari", "6478607925"],
+    ["nft-player", "nft player", "view full collections", "6472607192"],
+  ]) {
+    const app = apps.find((app) => app.slug === slug);
+    assert.ok(app, slug);
+    assert.equal(app.name, name);
+    assert.equal(app.description, description);
+    assert.equal(app.url, `https://apps.apple.com/app/id${id}`);
+    assert.equal(app.repository, `${github}/${slug}`);
+  }
+});
+
 for (const page of ["index", "extension"]) {
   test(`${page} links each app card to its own App Store listing`, () => {
-    const document = pages[page];
-    assert.equal(document.querySelectorAll("a.app-card").length, apps.length);
-    for (const [, name, tagline, id] of apps) {
-      const card = one(document, `a.app-card[href="${appStore(id)}"]`);
+    const cards = pages[page].querySelectorAll("a.app-card");
+    assert.equal(cards.length, apps.length);
+    const listings = new Set();
+    for (const [index, { name, description, url }] of apps.entries()) {
+      const card = cards[index];
+      const href = card.getAttribute("href");
+      assert.equal(href, url);
+      const listing = new URL(href);
+      assert.equal(listing.origin, "https://apps.apple.com");
+      assert.match(listing.pathname, /^\/app\/id[1-9]\d*$/);
+      listings.add(listing.pathname);
       assert.equal(text(one(card, "h2.app-name")), name);
-      assert.equal(text(one(card, ".app-description")), tagline);
+      assert.equal(text(one(card, ".app-description")), description);
       assert.equal(card.getAttribute("target"), "_blank");
     }
+    assert.equal(listings.size, apps.length, "Duplicate App Store listing");
   });
 }
 
 const homepage = pages.index;
+
+test("docs.md lists all downloads in catalog order, contacts and artwork", () => {
+  const { document } = parseHTML(marked.parse(read("docs.md")));
+  assert.equal(text(one(document, "h1")), homepage.title);
+  const [downloads, social, contact] = document.querySelectorAll("p");
+  assert.match(text(downloads), /^download /);
+  assert.equal(text(social), "follow on github and x");
+  assert.equal(text(contact), `contact ${email}`);
+  const links = Array.from(document.querySelectorAll("a"), (link) => [
+    link.textContent, link.getAttribute("href"),
+  ]);
+  assert.deepEqual(links, [
+    ...apps.map(({ name, url }) => [name, url]),
+    ["github", github],
+    ["x", twitter],
+    [email, `mailto:${email}`],
+  ]);
+  const image = one(document, "img");
+  assert.equal(image.getAttribute("alt"), "Alien Kigurumi in a Dry Field");
+  assert.equal(
+    image.getAttribute("src"),
+    "https://github.com/user-attachments/assets/6caf177d-b87f-4812-a75f-72988cc3251a",
+  );
+});
 
 test("homepage title, search description and social previews agree", () => {
   function meta(key) {
@@ -129,16 +171,20 @@ test("homepage title, search description and social previews agree", () => {
   assert.equal(meta("og:image:height"), "2698");
   assert.equal(meta("twitter:card"), "summary");
   assert.ok(meta("og:image:alt").trim());
-  for (const [, name] of apps) assert.ok(meta("description").toLowerCase().includes(name));
+  const description = meta("description");
+  for (const { title, summary } of apps) {
+    assert.ok(title?.trim() && summary?.trim());
+    assert.ok(description.includes(`${title}, ${summary}`), title);
+  }
   for (const prefix of ["og", "twitter"]) {
     assert.equal(meta(`${prefix}:title`), homepage.title);
-    assert.equal(meta(`${prefix}:description`), meta("description"));
+    assert.equal(meta(`${prefix}:description`), description);
   }
   assert.equal(meta("twitter:image"), meta("og:image"));
   assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
 });
 
-test("homepage JSON-LD connects the publisher, website, page and both apps", () => {
+test("homepage JSON-LD connects the publisher, website, page and all apps", () => {
   const script = one(homepage.head, 'script[type="application/ld+json"]');
   const references = new Set();
   const data = JSON.parse(script.textContent, (key, value) => {
@@ -169,14 +215,14 @@ test("homepage JSON-LD connects the publisher, website, page and both apps", () 
   assert.equal(page.url, home);
   assert.equal(page.isPartOf["@id"], id("website"));
   const entitiesOnPage = page.mainEntity.map((ref) => ref["@id"]);
-  assert.deepEqual(entitiesOnPage.sort(), apps.map(([slug]) => id(slug)).sort());
-  for (const [slug, name, tagline, appId] of apps) {
+  assert.deepEqual(entitiesOnPage, apps.map(({ slug }) => id(slug)));
+  for (const { slug, name, description, url, repository } of apps) {
     const app = entities.get(id(slug));
     assert.equal(app["@type"], "SoftwareApplication");
     assert.equal(app.name, name);
-    assert.equal(app.description, tagline);
-    assert.equal(app.url, appStore(appId));
-    assert.ok([app.sameAs].flat().includes(`${github}/${slug}`));
+    assert.equal(app.description, description);
+    assert.equal(app.url, url);
+    assert.ok([app.sameAs].flat().includes(repository));
   }
 });
 
@@ -200,12 +246,24 @@ test("security.txt has a contact, canonical URL and future expiry", () => {
   assert.ok(Date.parse(field("Expires")) > Date.now(), "Renew security.txt");
 });
 
-test("Apple association opens the extension and the manifest points to existing icons", () => {
+test("Apple association opens the extension", () => {
   const { applinks } = JSON.parse(read("apple-app-site-association"));
   const wallet = applinks.details.find((entry) => entry.appID === "8DXC3N7E7P.org.lil.wallet");
   assert.ok(wallet?.paths.includes("/extension"));
+});
+
+test("the manifest describes the site and all apps and points to existing icons", () => {
   const manifest = JSON.parse(read("site.webmanifest"));
+  assert.equal(manifest.name, homepage.title);
+  assert.equal(manifest.short_name, homepage.title);
+  const names = apps.toReversed().map(({ name }) => name);
+  assert.equal(manifest.description, `open source. ${names.join(". ")}.`);
   assert.equal(manifest.start_url, "/");
-  assert.ok(manifest.icons.length);
-  for (const { src } of manifest.icons) assert.ok(existsSync(new URL(`.${src}`, dist)), src);
+  assert.equal(manifest.lang, homepage.documentElement.lang);
+  assert.equal(manifest.icons.length, 3);
+  for (const { src, sizes, type } of manifest.icons) {
+    assert.ok(existsSync(new URL(`.${src}`, dist)), src);
+    assert.equal(type, "image/png");
+    assert.equal(one(homepage.head, `link[href="${src}"]`).getAttribute("sizes"), sizes);
+  }
 });
