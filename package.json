@@ -10,11 +10,13 @@
     "types": "cf workers types",
     "preview": "cf workers versions create --preview-alias migration",
     "deploy": "cf deploy",
+    "test": "node scripts/build.mjs && node --test",
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "26.1.1",
     "cf": "1.1.0",
+    "linkedom": "0.18.15",
     "wrangler": "4.173.1"
   },
   "engines": {

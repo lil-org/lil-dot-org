@@ -1,0 +1,71 @@
+<svg
+  class="app-icon"
+  alt="nft player icon"
+  width="1024"
+  height="1024"
+  viewBox="0 0 1024 1024"
+  fill="none"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <g filter="url(#filter0_d_108_48)">
+    <rect
+      x="100"
+      y="100"
+      width="824"
+      height="824"
+      rx="184"
+      fill="url(#paint0_linear_108_48)"
+    />
+  </g>
+  <path
+    d="M525.271 343.295C534.287 328.168 557.15 285.683 575.827 248.991C594.826 211.978 610.605 182.367 610.927 183.01C611.249 183.654 617.045 224.53 623.485 274.096C629.925 323.662 637.654 374.516 640.552 386.746C644.416 404.127 648.924 413.139 658.907 425.369C666.313 434.381 677.905 445.324 684.99 450.152C691.752 454.658 713.005 466.245 732.326 475.901C751.324 485.235 766.781 493.603 766.781 494.569C766.781 495.534 749.714 504.546 729.105 514.524C701.734 527.72 682.091 539.951 658.907 558.94C641.196 573.102 624.129 588.229 621.231 592.092C618.333 595.954 601.588 628.14 584.199 663.544C566.489 698.948 540.084 754.308 524.949 786.494C510.136 818.358 496.934 843.141 495.968 841.209C495.002 838.956 492.426 821.576 490.172 801.943C487.917 782.31 482.765 742.721 478.579 713.432C474.393 684.143 467.309 648.417 462.8 633.611C457.648 617.84 450.886 603.357 445.412 597.563C440.582 592.413 425.125 581.148 410.956 572.78C396.788 564.412 356.536 545.1 321.437 529.973C286.659 514.846 258 501.971 258 501.006C258 500.04 275.711 491.672 297.608 482.016C319.183 472.36 364.264 453.371 398.076 439.853C431.565 426.013 465.055 412.173 472.139 408.311C479.223 404.77 490.494 394.793 496.934 386.103C503.374 377.734 516.255 358.423 525.271 343.295Z"
+    fill="white"
+  />
+  <defs>
+    <filter
+      id="filter0_d_108_48"
+      x="78"
+      y="89"
+      width="868"
+      height="868"
+      filterUnits="userSpaceOnUse"
+      color-interpolation-filters="sRGB"
+    >
+      <feFlood flood-opacity="0" result="BackgroundImageFix" />
+      <feColorMatrix
+        in="SourceAlpha"
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+        result="hardAlpha"
+      />
+      <feOffset dy="11" />
+      <feGaussianBlur stdDeviation="11" />
+      <feColorMatrix
+        type="matrix"
+        values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.28 0"
+      />
+      <feBlend
+        mode="normal"
+        in2="BackgroundImageFix"
+        result="effect1_dropShadow_108_48"
+      />
+      <feBlend
+        mode="normal"
+        in="SourceGraphic"
+        in2="effect1_dropShadow_108_48"
+        result="shape"
+      />
+    </filter>
+    <linearGradient
+      id="paint0_linear_108_48"
+      x1="512"
+      y1="100"
+      x2="512"
+      y2="924"
+      gradientUnits="userSpaceOnUse"
+    >
+      <stop stop-color="#FFFE0F" />
+      <stop offset="1" stop-color="#F5AA1D" />
+    </linearGradient>
+  </defs>
+</svg>

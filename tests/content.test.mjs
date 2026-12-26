@@ -1,0 +1,178 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import test from "node:test";
+import { DOMParser, parseHTML } from "linkedom";
+import { assertRobotsTxt } from "./robots.mjs";
+
+const home = "https://lil.org/";
+const dist = new URL("../dist/", import.meta.url);
+const read = (file) => readFileSync(new URL(file, dist), "utf8");
+const text = (element) => element.textContent.trim().replace(/\s+/g, " ");
+const appStore = (id) => `https://apps.apple.com/app/id${id}`;
+const apps = [
+  ["big-wallet", "big wallet", "crypto wallet for safari", "6478607925"],
+  ["nft-player", "nft player", "view full collections", "6472607192"],
+];
+const github = "https://github.com/lil-org";
+const twitter = "https://x.com/lildotorg";
+const email = "support@lil.org";
+
+function one(root, selector) {
+  const matches = root.querySelectorAll(selector);
+  assert.equal(matches.length, 1, `Expected exactly one ${selector}`);
+  return matches[0];
+}
+
+const pages = {};
+for (const page of ["index", "extension", "nft-folder-help", "pp"]) {
+  const html = read(`${page}.html`);
+  const { document } = parseHTML(html);
+  pages[page] = document;
+  test(`${page} has a canonical URL, language and early encoding declaration`, () => {
+    const canonical = one(document.head, 'link[rel="canonical"]');
+    assert.equal(canonical.getAttribute("href"), home + (page === "index" ? "" : page));
+    assert.equal(document.documentElement.lang, "en");
+    const prefix = Buffer.from(html).subarray(0, 1024).toString();
+    const charset = one(parseHTML(prefix).document, "meta[charset]").getAttribute("charset");
+    assert.equal(charset.toLowerCase(), "utf-8");
+  });
+}
+
+test("helper pages retain their instructions and privacy policy", () => {
+  assert.ok(text(pages.extension.body).includes('click the "open" button'));
+  assert.ok(text(pages.extension.body).includes("restart your device"));
+  assert.ok(text(pages["nft-folder-help"].body).includes("nft player / support"));
+  assert.ok(text(pages.pp.body).includes("we do not collect any data"));
+});
+
+for (const page of ["index", "extension", "nft-folder-help"]) {
+  test(`${page} has accessible contact links and all local assets`, () => {
+    const document = pages[page];
+    for (const [href, label, caption] of [
+      [github, "lil-org on GitHub", "lil-org"],
+      [`mailto:${email}`, "support by email", "support"],
+      [twitter, "lildotorg on X", "lildotorg"],
+    ]) {
+      const link = one(document, `a.social-link[href="${href}"]`);
+      assert.equal(link.getAttribute("aria-label"), label);
+      assert.equal(link.getAttribute("target"), page === "nft-folder-help" ? null : "_blank");
+      assert.equal(text(link), caption);
+    }
+    for (const asset of document.querySelectorAll('[src^="/"], link[href^="/"]')) {
+      const path = asset.getAttribute("src") ?? asset.getAttribute("href");
+      assert.ok(existsSync(new URL(`.${path}`, dist)), `Missing ${path}`);
+    }
+  });
+}
+
+for (const page of ["index", "extension"]) {
+  test(`${page} links each app card to its own App Store listing`, () => {
+    const document = pages[page];
+    assert.equal(document.querySelectorAll("a.app-card").length, apps.length);
+    for (const [, name, tagline, id] of apps) {
+      const card = one(document, `a.app-card[href="${appStore(id)}"]`);
+      assert.equal(text(one(card, "h2.app-name")), name);
+      assert.equal(text(one(card, ".app-description")), tagline);
+      assert.equal(card.getAttribute("target"), "_blank");
+    }
+  });
+}
+
+const homepage = pages.index;
+
+test("homepage title, search description and social previews agree", () => {
+  function meta(key) {
+    const attr = key.startsWith("og:") ? "property" : "name";
+    return one(homepage.head, `meta[${attr}="${key}"]`).getAttribute("content");
+  }
+  assert.equal(text(one(homepage, "h1.brand-logo__name")), "lil org");
+  assert.equal(homepage.title, "lil org");
+  assert.equal(meta("og:site_name"), homepage.title);
+  assert.equal(meta("og:type"), "website");
+  assert.equal(meta("og:url"), home);
+  assert.equal(meta("og:image"), "https://cdn.lil.org/common/misc/avatar.jpeg");
+  assert.equal(meta("og:image:type"), "image/jpeg");
+  assert.equal(meta("og:image:width"), "1793");
+  assert.equal(meta("og:image:height"), "2698");
+  assert.equal(meta("twitter:card"), "summary");
+  assert.ok(meta("og:image:alt").trim());
+  for (const [, name] of apps) assert.ok(meta("description").toLowerCase().includes(name));
+  for (const prefix of ["og", "twitter"]) {
+    assert.equal(meta(`${prefix}:title`), homepage.title);
+    assert.equal(meta(`${prefix}:description`), meta("description"));
+  }
+  assert.equal(meta("twitter:image"), meta("og:image"));
+  assert.equal(meta("twitter:image:alt"), meta("og:image:alt"));
+});
+
+test("homepage JSON-LD connects the publisher, website, page and both apps", () => {
+  const script = one(homepage.head, 'script[type="application/ld+json"]');
+  const references = new Set();
+  const data = JSON.parse(script.textContent, (key, value) => {
+    if (key === "@id") references.add(value);
+    return value;
+  });
+  assert.equal(data["@context"], "https://schema.org");
+  const graph = data["@graph"];
+  const id = (slug) => `${home}#${slug}`;
+  const entities = new Map(graph.map((entry) => [entry["@id"], entry]));
+  assert.equal(graph.length, apps.length + 3);
+  assert.equal(entities.size, graph.length);
+  assert.deepEqual(references, new Set(entities.keys()), "Every JSON-LD reference must resolve");
+  const org = entities.get(id("organization"));
+  assert.equal(org["@type"], "Organization");
+  assert.equal(org.name, homepage.title);
+  assert.equal(org.url, home);
+  assert.equal(org.email, email);
+  assert.ok(org.sameAs.includes(github) && org.sameAs.includes(twitter));
+  for (const entity of graph) {
+    if (entity !== org) assert.equal(entity.publisher["@id"], id("organization"));
+  }
+  const site = entities.get(id("website"));
+  assert.equal(site["@type"], "WebSite");
+  assert.equal(site.url, home);
+  const page = entities.get(id("webpage"));
+  assert.equal(page["@type"], "WebPage");
+  assert.equal(page.url, home);
+  assert.equal(page.isPartOf["@id"], id("website"));
+  const entitiesOnPage = page.mainEntity.map((ref) => ref["@id"]);
+  assert.deepEqual(entitiesOnPage.sort(), apps.map(([slug]) => id(slug)).sort());
+  for (const [slug, name, tagline, appId] of apps) {
+    const app = entities.get(id(slug));
+    assert.equal(app["@type"], "SoftwareApplication");
+    assert.equal(app.name, name);
+    assert.equal(app.description, tagline);
+    assert.equal(app.url, appStore(appId));
+    assert.ok([app.sameAs].flat().includes(`${github}/${slug}`));
+  }
+});
+
+test("robots.txt permits crawling and the sitemap lists only the homepage", () => {
+  assertRobotsTxt(read("robots.txt"));
+  const xml = new DOMParser().parseFromString(read("sitemap.xml"), "application/xml");
+  assert.equal(xml.documentElement.getAttribute("xmlns"), "http://www.sitemaps.org/schemas/sitemap/0.9");
+  assert.equal(text(one(xml, "urlset > url > loc")), home);
+});
+
+test("security.txt has a contact, canonical URL and future expiry", () => {
+  const contents = read(".well-known/security.txt");
+  assert.ok(contents.endsWith("\n"));
+  function field(name) {
+    const lines = contents.split("\n").filter((line) => line.startsWith(`${name}:`));
+    assert.equal(lines.length, 1, name);
+    return lines[0].slice(name.length + 1).trim();
+  }
+  assert.equal(field("Contact"), `mailto:${email}`);
+  assert.equal(field("Canonical"), `${home}.well-known/security.txt`);
+  assert.ok(Date.parse(field("Expires")) > Date.now(), "Renew security.txt");
+});
+
+test("Apple association opens the extension and the manifest points to existing icons", () => {
+  const { applinks } = JSON.parse(read("apple-app-site-association"));
+  const wallet = applinks.details.find((entry) => entry.appID === "8DXC3N7E7P.org.lil.wallet");
+  assert.ok(wallet?.paths.includes("/extension"));
+  const manifest = JSON.parse(read("site.webmanifest"));
+  assert.equal(manifest.start_url, "/");
+  assert.ok(manifest.icons.length);
+  for (const { src } of manifest.icons) assert.ok(existsSync(new URL(`.${src}`, dist)), src);
+});

@@ -1,3 +1,5 @@
+import { bigWallet, x } from "./catalog.js";
+
 const ASSET_ALIASES = new Map([
   [
     "/.well-known/apple-app-site-association",
@@ -16,16 +18,10 @@ const PREFIX_ASSET_ALIASES = [
 ];
 
 const PREFIX_REDIRECTS = [
-  { prefix: "/support/", destination: "https://x.com/lildotorg" },
-  {
-    prefix: "/get/",
-    destination: "https://apps.apple.com/app/id6478607925",
-  },
-  { prefix: "/x/", destination: "https://x.com/lildotorg" },
-  {
-    prefix: "/github/",
-    destination: "https://github.com/lil-org/big-wallet",
-  },
+  { prefix: "/support/", destination: x },
+  { prefix: "/get/", destination: bigWallet.url },
+  { prefix: "/x/", destination: x },
+  { prefix: "/github/", destination: bigWallet.repository },
   {
     prefix: "/guide-ios/",
     destination:
@@ -102,7 +98,7 @@ async function handleRequest(request, env) {
   }
 
   if (url.pathname === "/update") {
-    return redirect("https://apps.apple.com/app/id6478607925", url);
+    return redirect(bigWallet.url, url);
   }
 
   for (const route of PREFIX_REDIRECTS) {

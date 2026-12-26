@@ -13,16 +13,27 @@ npm ci
 npm run dev
 ```
 
-Run the route smoke tests in another terminal.
+Run `npm test` to generate the site and check page content, links and metadata
+offline. With the dev server running, check routing and HTTP headers in
+another terminal.
 
 ```sh
 npm run smoke -- http://127.0.0.1:8787
 ```
 
-`cloudflare.config.ts` defines the Worker, domain, and bindings. The CLI uses
-Wrangler to bundle the Worker and reads the asset directory from
-`wrangler.config.ts`. The repository root is public, so add new tooling files
-to `.assetsignore`.
+## Editing the site
+
+- Edit app names, descriptions, destinations and contact links in
+  `src/catalog.js`. The pages and Worker share these values.
+- Edit the three branded pages in `src/pages.js`. The build inlines
+  `src/site.css`, the SVGs in `src/icons/` and the homepage viewport script.
+- Place static files in `public/`, including the standalone privacy page,
+  `_headers` and `_redirects`. The build also publishes the root `README.md`,
+  `docs.md` and `LICENSE.txt` at their existing URLs.
+
+`cloudflare.config.ts` defines the Worker, domain and bindings.
+`wrangler.config.ts` runs `scripts/build.mjs` during development and builds.
+Only the generated `dist/` directory is served as static assets.
 
 `npm run check` builds and validates the deployment without uploading anything.
 `npm run dev` and `npm run build` generate types in `.cloudflare/types/`. Run
@@ -37,6 +48,7 @@ Build once and use the same output for validation, preview, and production.
 
 ```sh
 npm run build &&
+  node --test &&
   npm run check -- --prebuilt &&
   npm run preview -- --prebuilt &&
   npm run smoke -- https://migration-lil-dot-org.lil-org.workers.dev &&
