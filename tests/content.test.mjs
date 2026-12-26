@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { DOMParser, parseHTML } from "linkedom";
+import { bigWallet, iosExtensionsGuide, x } from "../src/catalog.js";
 import { assertRobotsTxt } from "./robots.mjs";
 
 const home = "https://lil.org/";
@@ -37,6 +38,38 @@ for (const page of ["index", "extension", "nft-folder-help", "pp"]) {
     assert.equal(charset.toLowerCase(), "utf-8");
   });
 }
+
+test("all required rewrites and redirects point to their intended destinations", () => {
+  const routes = new Map();
+  for (const rule of read("_redirects").trim().split(/\n+/)) {
+    const [source, target, status] = rule.split(/\s+/);
+    assert.ok(!routes.has(source), `Duplicate route: ${source}`);
+    routes.set(source, target);
+    if (status === "200") {
+      assert.ok(existsSync(new URL(`.${target}`, dist)), rule);
+    } else {
+      assert.equal(status, "301", rule);
+      assert.equal(new URL(target).protocol, "https:", rule);
+    }
+  }
+
+  assert.deepEqual(routes, new Map([
+    ["/", "/index.html"],
+    ["/.well-known/apple-app-site-association", "/apple-app-site-association"],
+    ["/privacy", "/privacy_policy.pdf"],
+    ["/pp", "/pp.html"],
+    ["/extension", "/extension.html"],
+    ["/extension/*", "/extension.html"],
+    ["/nft-folder-help", "/nft-folder-help.html"],
+    ["/nft-folder-help/*", "/nft-folder-help.html"],
+    ["/update", bigWallet.url],
+    ["/get/*", bigWallet.url],
+    ["/support/*", x],
+    ["/x/*", x],
+    ["/github/*", bigWallet.repository],
+    ["/guide-ios/*", iosExtensionsGuide],
+  ]));
+});
 
 test("helper pages retain their instructions and privacy policy", () => {
   assert.ok(text(pages.extension.body).includes('click the "open" button'));

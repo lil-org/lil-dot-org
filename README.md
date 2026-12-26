@@ -24,11 +24,13 @@ npm run smoke -- http://127.0.0.1:8787
 ## Editing the site
 
 - Edit app names, descriptions, destinations and contact links in
-  `src/catalog.js`. The pages and Worker share these values.
+  `src/catalog.js`. The pages and redirects share these values.
+- Edit route patterns in `src/redirects.js`. The build writes the rules to
+  `dist/_redirects`.
 - Edit the three branded pages in `src/pages.js`. The build inlines
   `src/site.css`, the SVGs in `src/icons/` and the homepage viewport script.
-- Place static files in `public/`, including the standalone privacy page,
-  `_headers` and `_redirects`. The build also publishes the root `README.md`,
+- Place static files in `public/`, including the standalone privacy page
+  and `_headers`. The build also publishes the root `README.md`,
   `docs.md` and `LICENSE.txt` at their existing URLs.
 
 `cloudflare.config.ts` defines the Worker, domain and bindings.
@@ -65,15 +67,14 @@ Cloudflare Workers Builds runs `npm run deploy` (`cf deploy`) on pushes to
 
 ## Routing
 
-Static files are served directly by Workers Static Assets. `src/worker.js`
-preserves the former Amplify aliases and redirects:
+Workers Static Assets applies the generated `_redirects` rules. A `200` rule
+serves a local file at the requested URL for `GET` and `HEAD` requests.
+Other methods receive `405`. A `301` rule redirects to an external
+destination and preserves the query string.
 
-- `/privacy`, `/extension/*`, `/nft-folder-help/*`, `/pp`, and the well-known
-  Apple association path serve their corresponding repository assets.
-- `/support/*`, `/get/*`, `/x/*`, `/github/*`, `/guide-ios/*`, and `/update`
-  preserve the existing external redirects and query strings.
-- Unknown extensionless paths gain a trailing slash; remaining unknown paths
-  return the homepage body with status `404`.
+Only unmatched paths reach `src/worker.js`. It adds a trailing slash to
+extensionless paths and otherwise returns the homepage with status `404`.
+For example, `/get` redirects to `/get/`, which redirects to the App Store.
 
 The zone-level Cloudflare redirect rule handles HTTP-to-HTTPS and `www`-to-apex
 canonicalization before requests reach the Worker.

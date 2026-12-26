@@ -42,12 +42,13 @@ checkPage("/", "/");
 checkPage("/index.html", "/");
 for (const page of ["/extension", "/nft-folder-help", "/pp"]) {
   const suffixes = ["", ".html", "?probe=1", ".html?probe=1"];
-  if (page !== "/pp") suffixes.push("/", "/example", "/example?probe=1");
+  if (page !== "/pp") suffixes.push("/", "/example", "/example?probe=1", "/example/nested?probe=1");
   for (const suffix of suffixes) checkPage(page + suffix, page);
 }
 
 for (const path of [
   "/pp/", "/missing-route/?probe=1", "/update/", "/missing.txt",
+  "/privacy/", "/extension-other/", "/getaway/",
   "/package.json", "/cloudflare.config.ts", "/wrangler.config.ts", "/tsconfig.json",
   "/.cloudflare/types/index.d.ts", "/.cloudflare/output/v1/config.json", "/wrangler.jsonc",
   "/src/worker.js", "/src/site.css", "/scripts/smoke.mjs", "/tests/content.test.mjs",
@@ -57,7 +58,16 @@ for (const path of [
   checkPage(path, "/", 404);
 }
 
-test("HEAD /extension", () => request("/extension", { method: "HEAD", type: "text/html" }));
+for (const [path, status] of [["/extension", 200], ["/missing-route/", 404]]) {
+  test(`HEAD ${path}`, () => request(path, { method: "HEAD", status, type: "text/html" }));
+}
+
+for (const path of ["/extension", "/extension/example"]) {
+  test(`POST ${path} returns 405`, async () => {
+    const response = await request(path, { method: "POST", status: 405 });
+    await response.body?.cancel();
+  });
+}
 
 for (const [path, type, noindex, marker] of [
   ["/robots.txt", "text/plain"],
@@ -116,18 +126,22 @@ function checkRedirect(path, destination) {
   });
 }
 
+const wallet = "https://apps.apple.com/app/id6478607925";
 for (const [path, destination] of [
   ["/support/example", "https://x.com/lildotorg"],
-  ["/get/example", "https://apps.apple.com/app/id6478607925"],
+  ["/get", "/get/"],
+  ["/get/", wallet],
+  ["/get/example", wallet],
   ["/x/example", "https://x.com/lildotorg"],
   ["/github/example", "https://github.com/lil-org/big-wallet"],
   ["/guide-ios/example", "https://support.apple.com/guide/iphone/get-extensions-iphab0432bf6/ios"],
-  ["/update", "https://apps.apple.com/app/id6478607925"],
+  ["/update", wallet],
   ["/missing-route", "/missing-route/"],
   ["/update/example", "/update/example/"],
 ]) {
   checkRedirect(`${path}?probe=1`, `${destination}?probe=1`);
 }
+checkRedirect("/get/a/b?tag=a%2Fb&tag=c", `${wallet}?tag=a%2Fb&tag=c`);
 
 if (production) {
   for (const origin of ["http://lil.org", "https://www.lil.org", "http://www.lil.org"]) {

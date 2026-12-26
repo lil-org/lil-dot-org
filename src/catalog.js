@@ -1,6 +1,8 @@
 export const github = "https://github.com/lil-org";
 export const x = "https://x.com/lildotorg";
 export const email = "support@lil.org";
+export const iosExtensionsGuide =
+  "https://support.apple.com/guide/iphone/get-extensions-iphab0432bf6/ios";
 
 export const bigWallet = {
   slug: "big-wallet",

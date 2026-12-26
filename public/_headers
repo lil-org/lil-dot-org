@@ -1,6 +1,9 @@
 /apple-app-site-association
   Content-Type: application/json
 
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+
 /README.md
   X-Robots-Tag: noindex
 
